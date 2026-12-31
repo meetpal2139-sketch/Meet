@@ -13,6 +13,8 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: cat Part1b64 Part2.b64 | base64 -di > Inkwell.zip && unzip Inkwell.zip
+      - run: sed -i 's/pdf.pageCount, 100)/pdf.pageCount, 500)/' Inkwell/app/src/main/java/app/inkwell/ui/ViewModels.kt
+      - run: sed -i 's/vm.pages.take(index).*toFloat()/run { var t = 0f; for (i in 0 until minOf(index, vm.pages.size)) t += 1000 * vm.pages[i].ratio + 20; t }/' Inkwell/app/src/main/java/app/inkwell/ui/InkView.kt
       - run: sed -i 's/canvas.drawColor/canvas.clipRect(0, 0, width, height); canvas.drawColor/' Inkwell/app/src/main/java/app/inkwell/ui/InkView.kt
       - run: gradle -p Inkwell assembleDebug
       - uses: actions/upload-artifact@v4
