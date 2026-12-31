@@ -12,7 +12,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: base64 -di Inkwell.b64 > Inkwell.zip && unzip Inkwell.zip
+      - run: cat Part1b64 Part2.b64 | base64 -di > Inkwell.zip && unzip Inkwell.zip
       - run: gradle -p Inkwell assembleDebug
       - uses: actions/upload-artifact@v4
         with:
