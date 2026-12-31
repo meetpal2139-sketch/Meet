@@ -12,7 +12,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: base64 -di Inkwell.b64 > Inkwell.zip && unzip Inkwell.zip
+      - run: cat Part1b64 Part2.b64 | base64 -di > Inkwell.zip && unzip Inkwell.zip
+      - run: sed -i 's/pdf.pageCount, 100)/pdf.pageCount, 500)/' Inkwell/app/src/main/java/app/inkwell/ui/ViewModels.kt
+      - run: sed -i 's/Could not open that file/Could not open - $e/' Inkwell/app/src/main/java/app/inkwell/ui/ViewModels.kt
+      - run: sed -i 's/var finger by remember { mutableStateOf(true) }/var finger by remember { mutableStateOf(false) }/' Inkwell/app/src/main/java/app/inkwell/ui/Editor.kt
+      - run: sed -i 's/Menu(tool, tools) { tool = it }/Menu(tool, tools) { previous = tool; tool = it }/' Inkwell/app/src/main/java/app/inkwell/ui/Editor.kt
+      - run: sed -i 's/v.onPage = { page = it }/v.onPage = { page = it }; v.onSwitch = { val t = tool; tool = previous; previous = t }/' Inkwell/app/src/main/java/app/inkwell/ui/Editor.kt
+      - run: cp InkView.kt Inkwell/app/src/main/java/app/inkwell/ui/InkView.kt
       - run: gradle -p Inkwell assembleDebug
       - uses: actions/upload-artifact@v4
         with:
