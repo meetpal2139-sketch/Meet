@@ -57,22 +57,49 @@ class InkView(context: Context) : View(context) {
     private var tracker: VelocityTracker? = null
     private val scroller = OverScroller(context)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val images = object : LruCache<String, Bitmap>(64 * 1024 * 1024) {
+    private val images = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 4).toInt()) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+    private val loader = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val loading = HashSet<String>()
+    private fun image(path: String): Bitmap? {
+        val cached = images.get(path)
+        if (cached == null && !bar && loading.add(path)) loader.execute {
+            val options = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
+            val bitmap = BitmapFactory.decodeFile(path, options)
+            if (bitmap != null) post { images.put(path, bitmap); loading.remove(path); invalidate() }
+        }
+        return cached
     }
     private val s get() = width / 1000f * zoom
 
+    private var tops = FloatArray(1)
+    private var topsFor: List<Page>? = null
     private fun top(index: Int): Float {
-        var t = 0f
-        for (i in 0 until minOf(index, vm.pages.size)) t += 1000 * vm.pages[i].ratio + 20
-        return t
+        val pages = vm.pages
+        if (topsFor !== pages) {
+            tops = FloatArray(pages.size + 1)
+            pages.forEachIndexed { i, p -> tops[i + 1] = tops[i] + 1000 * p.ratio + 20 }
+            topsFor = pages
+        }
+        return tops[index.coerceIn(0, pages.size)]
+    }
+    private fun pageAt(y: Float): Int {
+        var low = 0
+        var high = vm.pages.size - 1
+        var found = -1
+        while (low <= high) {
+            val mid = (low + high) / 2
+            if (top(mid) <= y) { found = mid; low = mid + 1 } else high = mid - 1
+        }
+        return found
     }
     private fun clamp() {
         val w = 1000 * s
         tx = if (w <= width) (width - w) / 2 else tx.coerceIn(width - w, 0f)
         ty = ty.coerceIn(min(0f, height - top(vm.pages.size) * s), 0f)
         val middle = (height / 2 - ty) / s
-        val i = vm.pages.indices.lastOrNull { top(it) <= middle } ?: 0
+        val i = maxOf(0, pageAt(middle))
         if (i != current) { current = i; post { onPage(i) } }
     }
     fun zoomBy(factor: Float, x: Float = width / 2f, y: Float = height / 2f) {
@@ -88,8 +115,11 @@ class InkView(context: Context) : View(context) {
         if (width == 0) return
         clamp()
         canvas.save(); canvas.translate(tx, ty); canvas.scale(s, s)
-        var y = 0f
-        for (page in vm.pages) {
+        val first = maxOf(0, pageAt(-ty / s))
+        var y = top(first)
+        for (index in first until vm.pages.size) {
+            if (y * s + ty > height) break
+            val page = vm.pages[index]
             val h = 1000 * page.ratio
             if ((y + h) * s + ty >= 0 && y * s + ty <= height) {
                 canvas.save(); canvas.translate(0f, y); canvas.clipRect(0f, 0f, 1000f, h)
@@ -120,7 +150,7 @@ class InkView(context: Context) : View(context) {
         paint.style = Paint.Style.FILL; paint.color = page.paper.toInt()
         c.drawRect(0f, 0f, 1000f, h, paint)
         page.image?.let { path ->
-            val b = images.get(path) ?: BitmapFactory.decodeFile(path)?.also { images.put(path, it) }
+            val b = image(path)
             if (b != null) c.drawBitmap(b, null, RectF(0f, 0f, 1000f, h), paint)
             return
         }
@@ -186,7 +216,7 @@ class InkView(context: Context) : View(context) {
     }
     private fun start(e: MotionEvent, i: Int) {
         val y = (e.getY(i) - ty) / s
-        drawPage = vm.pages.indices.lastOrNull { top(it) <= y }?.let { vm.pages[it] } ?: return
+        drawPage = vm.pages.getOrNull(pageAt(y)) ?: return
         val button = e.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0
         erasing = tool == "Eraser" || keyErase || button || e.getToolType(i) == MotionEvent.TOOL_TYPE_ERASER
         live.clear(); drawId = e.getPointerId(i); sample(e.getX(i), e.getY(i), e.getPressure(i))
