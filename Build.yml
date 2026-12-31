@@ -19,6 +19,8 @@ jobs:
       - run: sed -i 's/Menu(tool, tools) { tool = it }/Menu(tool, tools) { previous = tool; tool = it }/' Inkwell/app/src/main/java/app/inkwell/ui/Editor.kt
       - run: sed -i 's/v.onPage = { page = it }/v.onPage = { page = it }; v.onSwitch = { val t = tool; tool = previous; previous = t }/' Inkwell/app/src/main/java/app/inkwell/ui/Editor.kt
       - run: cp InkView.kt Inkwell/app/src/main/java/app/inkwell/ui/InkView.kt
+      - run: cp PageGrid.kt Inkwell/app/src/main/java/app/inkwell/ui/PageGrid.kt
+      - run: sed -i 's/Menu("Add page"/PagesButton(vm, page) { view?.goTo(it) }; &/' Inkwell/app/src/main/java/app/inkwell/ui/Editor.kt
       - run: gradle -p Inkwell assembleDebug
       - uses: actions/upload-artifact@v4
         with:
